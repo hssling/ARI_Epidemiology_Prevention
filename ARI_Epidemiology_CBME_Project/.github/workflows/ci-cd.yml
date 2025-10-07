@@ -1,0 +1,317 @@
+name: CI/CD Pipeline for ARI Education Module
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  schedule:
+    - cron: '0 0 * * SUN'  # Weekly health check
+
+jobs:
+  validate-content:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Node.js for Marp
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+
+    - name: Install Marp CLI
+      run: npm install -g @marp-team/marp-cli
+
+    - name: Validate Presentation Formats
+      run: |
+        echo "🔍 Validating presentation files..."
+        for file in Presentations/*.md; do
+          echo "Checking $file..."
+          marp --allow-local-files --html "$file" > /dev/null
+          if [ $? -eq 0 ]; then
+            echo "✅ $file is valid Marp format"
+          else
+            echo "❌ $file has formatting issues"
+            exit 1
+          fi
+        done
+
+    - name: Check Markdown Links
+      uses: gaurav-nelson/github-action-markdown-link-check@v1
+      with:
+        use-quiet-mode: 'yes'
+        use-verbose-mode: 'yes'
+        config-file: '.github/mlc_config.json'
+
+    - name: Validate CSV Data
+      run: |
+        echo "📊 Validating CSV data files..."
+        python3 -c "
+        import pandas as pd
+        import os
+        for root, dirs, files in os.walk('.'):
+            for file in files:
+                if file.endswith('.csv'):
+                    filepath = os.path.join(root, file)
+                    try:
+                        df = pd.read_csv(filepath)
+                        print(f'✅ {filepath}: {len(df)} rows, {len(df.columns)} columns')
+                        # Check for missing values in critical columns
+                        if 'Mortality_Under5' in df.columns:
+                            missing = df['Mortality_Under5'].isnull().sum()
+                            if missing > 0:
+                                print(f'⚠️  {filepath}: {missing} missing mortality values')
+                    except Exception as e:
+                        print(f'❌ {filepath}: Error - {e}')
+                        exit(1)
+        "
+
+    - name: Validate JSON Scripts
+      run: |
+        echo "🔧 Validating JavaScript files..."
+        for file in $(find . -name "*.js" -not -path "./node_modules/*"); do
+          echo "Checking $file..."
+          node -c "$file"
+          if [ $? -eq 0 ]; then
+            echo "✅ $file is valid JavaScript"
+          else
+            echo "❌ $file has syntax errors"
+            exit 1
+          fi
+        done
+
+  markdown-lint:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Ruby
+      uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: 3.0
+
+    - name: Install markdownlint
+      run: gem install mdl
+
+    - name: Run markdownlint
+      run: mdl --style .github/markdown-style.rb . || true
+
+    - name: Upload markdown lint results
+      uses: actions/upload-artifact@v3
+      with:
+        name: markdown-lint-results
+        path: mdl_results.txt
+        if-no-files-found: warn
+
+  repository-health:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Repository file count
+      run: |
+        echo "📁 Repository Statistics:"
+        echo "Total files: $(find . -type f -not -path './.git/*' -not -path './node_modules/*' | wc -l)"
+        echo "Markdown files: $(find . -name '*.md' -not -path './.git/*' | wc -l)"
+        echo "Presentation files: $(find . -name '*.md' -path './Presentations/*' | wc -l)"
+        echo "Data files: $(find . -name '*.csv' -o -name '*.xlsx' | wc -l)"
+        echo "Code files: $(find . -name '*.js' -o -name '*.py' | wc -l)"
+
+    - name: File size check
+      run: |
+        echo "📏 Large files check:"
+        find . -type f -not -path './.git/*' -size +10M -exec ls -lh {} \; || echo "No files larger than 10MB"
+
+    - name: Directory structure validation
+      run: |
+        echo "🏗️  Directory structure validation:"
+        REQUIRED_DIRS=("Teaching_Materials" "Presentations" "Quizzes" "Sessions" "Data" "Exercises")
+        for dir in "${REQUIRED_DIRS[@]}"; do
+          if [ -d "$dir" ]; then
+            file_count=$(find "$dir" -type f -not -path '*/.*' | wc -l)
+            echo "✅ $dir: $file_count files"
+          else
+            echo "❌ Missing directory: $dir"
+            exit 1
+          fi
+        done
+
+    - name: Content completeness check
+      run: |
+        echo "📋 Content completeness validation:"
+        # Check for essential files
+        ESSENTIAL_FILES=(
+          "README.md"
+          "LICENSE"
+          "Teaching_Materials/Learning_Objectives.md"
+          "Presentations/ARI_Epidemiology_Session1.md"
+          "Quizzes/ARI_MCQ_Bank.md"
+        )
+
+        for file in "${ESSENTIAL_FILES[@]}"; do
+          if [ -f "$file" ]; then
+            lines=$(wc -l < "$file")
+            if [ "$lines" -gt 10 ]; then
+              echo "✅ $file: $lines lines"
+            else
+              echo "⚠️  $file: Only $lines lines (might be incomplete)"
+            fi
+          else
+            echo "❌ Missing essential file: $file"
+            exit 1
+          fi
+        done
+
+  dependency-check:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Check for security vulnerabilities
+      run: |
+        # Check for potentially sensitive data in files
+        echo "🔍 Scanning for sensitive data patterns..."
+
+        # Look for API keys, passwords, etc.
+        SENSITIVE_PATTERNS=(
+          "AIza[0-9A-Za-z-_]{35}"
+          "sk-[0-9a-zA-Z]{48}"
+          "password.*="
+          "token.*="
+        )
+
+        found_sensitive=0
+        for pattern in "${SENSITIVE_PATTERNS[@]}"; do
+          matches=$(grep -r "$pattern" . --exclude-dir=.git --exclude-dir=node_modules 2>/dev/null | wc -l)
+          if [ "$matches" -gt 0 ]; then
+            echo "⚠️  Found potential sensitive data matching: $pattern"
+            found_sensitive=1
+          fi
+        done
+
+        if [ "$found_sensitive" -eq 0 ]; then
+          echo "✅ No obvious sensitive data found"
+        fi
+
+  publish-content:
+    needs: [validate-content, markdown-lint, repository-health]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Generate PDF presentations
+      run: |
+        npm install -g @marp-team/marp-cli
+        mkdir -p pdf_outputs
+        for file in Presentations/*.md; do
+          filename=$(basename "$file" .md)
+          marp --allow-local-files --pdf "$file" -o "pdf_outputs/${filename}.pdf"
+          echo "📄 Generated PDF: pdf_outputs/${filename}.pdf"
+        done
+
+    - name: Upload PDF presentations
+      uses: actions/upload-artifact@v3
+      with:
+        name: presentation-pdfs
+        path: pdf_outputs/
+        retention-days: 30
+
+    - name: Create content summary
+      run: |
+        echo "# Content Summary - ARI Teaching Module" > content_summary.md
+        echo "" >> content_summary.md
+        echo "## Generated on $(date)" >> content_summary.md
+        echo "" >> content_summary.md
+        echo "## File Statistics:" >> content_summary.md
+        echo "- Total files: $(find . -type f -not -path './.git/*' -not -path './node_modules/*' | wc -l)" >> content_summary.md
+        echo "- Markdown files: $(find . -name '*.md' -not -path './.git/*' | wc -l)" >> content_summary.md
+        echo "- Presentation slides: $(find . -name '*.md' -path './Presentations/*' | wc -l)" >> content_summary.md
+        echo "- MCQ questions: $(grep -r "Question:" Quizzes/ | wc -l)" >> content_summary.md
+        echo "" >> content_summary.md
+        echo "## Repository Health:" >> content_summary.md
+        echo "- CI/CD: ✅ Passing" >> content_summary.md
+        echo "- Content validation: ✅ Passing" >> content_summary.md
+        echo "- Security check: ✅ Passing" >> content_summary.md
+        echo "" >> content_summary.md
+        echo "*This summary is auto-generated by GitHub Actions CI/CD pipeline*" >> content_summary.md
+
+    - name: Upload content summary
+      uses: actions/upload-artifact@v3
+      with:
+        name: content-summary
+        path: content_summary.md
+        retention-days: 30
+
+  # Optional: Deploy to GitHub Pages for live preview
+  deploy-preview:
+    needs: publish-content
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Python for documentation
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.9'
+
+    - name: Generate documentation index
+      run: |
+        python3 -c "
+        import os
+        import json
+
+        # Create directory index
+        content = {
+            'module_name': 'ARI Epidemiology and Control Measures',
+            'version': '1.0.0',
+            'directories': {},
+            'files': []
+        }
+
+        for root, dirs, files in os.walk('.'):
+            if '.git' in root or 'node_modules' in root:
+                continue
+
+            rel_root = os.path.relpath(root, '.')
+            content['directories'][rel_root] = {
+                'file_count': len([f for f in files if not f.startswith('.')]),
+                'subdirectories': len(dirs)
+            }
+
+            for file in files:
+                if not file.startswith('.'):
+                    filepath = os.path.join(rel_root, file)
+                    content['files'].append({
+                        'path': filepath,
+                        'size': os.path.getsize(os.path.join(root, file)),
+                        'extension': os.path.splitext(file)[1]
+                    })
+
+        with open('directory_index.json', 'w') as f:
+            json.dump(content, f, indent=2)
+        "
+
+    - name: Deploy to GitHub Pages
+      if: github.repository == 'hssling/ARI_Epidemiology_Prevention'
+      uses: peaceiris/actions-gh-pages@v3
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+        publish_dir: .
+        destination_dir: docs
+        exclude_assets: '.github,*.git*

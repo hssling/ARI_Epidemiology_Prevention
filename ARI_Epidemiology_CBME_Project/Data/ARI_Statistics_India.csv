@@ -1,0 +1,31 @@
+State,District,Year,ARI_Cases,Population,ARI_Rate_per_1000,Population_Under5,ARI_Under5_Rate,Vaccination_Coverage,Urban_Rural,Mortality_Under5
+Uttar Pradesh,Varanasi,2023,12500,3675000,3.4,450000,8.2,72,Rural,12
+Maharashtra,Mumbai,2023,8900,12400000,0.7,800000,2.8,89,Urban,4
+Kerala,Kozhikode,2023,4500,3080000,1.5,380000,4.1,94,Rural,6
+Bihar,Patna,2023,18900,5820000,3.2,650000,9.8,68,Rural,18
+West Bengal,Kolkata,2023,7650,4490000,1.7,520000,3.7,81,Urban,5
+Tamil Nadu,Chennai,2023,6200,4680000,1.3,550000,3.2,86,Urban,4
+Rajasthan,Jaipur,2023,12200,3870000,3.2,480000,7.1,75,Rural,12
+Madhya Pradesh,Bhopal,2023,11800,2360000,5.0,320000,11.8,64,Rural,22
+Andhra Pradesh,Vijayawada,2023,7800,3030000,2.6,380000,6.0,78,Rural,9
+Karnataka,Bengaluru,2023,5400,5100000,1.1,580000,2.9,85,Urban,4
+Odisha,Bhubaneswar,2023,8900,2370000,3.8,300000,8.6,71,Rural,15
+Delhi,Delhi,2023,3800,3020000,1.3,350000,3.1,92,Urban,5
+Chhattisgarh,Raipur,2023,7900,2930000,2.7,380000,6.4,72,Rural,11
+Jharkhand,Ranchi,2023,10600,2930000,3.6,410000,8.8,67,Rural,16
+Punjab,Amritsar,2023,4200,2490000,1.7,280000,4.5,83,Rural,7
+Haryana,Gurgaon,2023,2900,876000,3.3,110000,7.4,88,Urban,6
+Gujarat,Ahmedabad,2023,6800,5570000,1.2,580000,3.5,79,Urban,4
+Goa,Panaji,2023,800,587000,1.4,60000,3.8,96,Urban,3
+Himachal Pradesh,Shimla,2023,2200,814000,2.7,90000,6.1,87,Rural,8
+Jammu & Kashmir,Srinagar,2023,3500,1260000,2.8,150000,6.5,82,Rural,9
+Assam,Guwahati,2023,9800,3180000,3.1,420000,7.8,74,Rural,13
+Manipur,Imphal,2023,1500,273000,5.5,38000,12.3,69,Rural,20
+Nagaland,Kohima,2023,900,199000,4.5,25000,11.2,76,Rural,18
+Mizoram,Aizawl,2023,600,293000,2.1,35000,8.9,81,Rural,14
+Arunachal Pradesh,Itanagar,2023,700,139000,5.0,20000,13.4,73,Rural,21
+Tripura,Agartala,2023,1800,378000,4.8,50000,11.6,71,Rural,19
+Meghalaya,Shillong,2023,1600,300000,5.3,40000,13.8,75,Rural,22
+Sikkim,Gangtok,2023,300,61000,4.9,8000,12.4,84,Rural,16
+Uttarakhand,Dehradun,2023,2600,870000,3.0,95000,6.7,85,Rural,9
+Puducherry,Puducherry,2023,400,950000,0.4,90000,1.8,91,Urban,2
